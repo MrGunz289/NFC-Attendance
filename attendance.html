@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ระบบบันทึกการลงเวลาทำงาน</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background: linear-gradient(135deg, #1e3a5f 0%, #2d6a9f 100%);
+            min-height: 100vh;
+            padding: 20px 16px 40px;
+        }
+        .container { max-width: 480px; margin: 0 auto; }
+        .container.wide { max-width: 700px; }
+
+        .header { text-align: center; color: white; margin-bottom: 20px; }
+        .header h1 { font-size: 21px; font-weight: 700; margin-bottom: 4px; }
+        .header p { font-size: 13px; opacity: 0.8; }
+
+        .card {
+            background: white;
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+        }
+
+        .clock-box {
+            text-align: center;
+            background: #f0f6ff;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 20px;
+        }
+        .clock-time {
+            font-size: 36px; font-weight: 700; color: #1e3a5f;
+            font-variant-numeric: tabular-nums; letter-spacing: 1px;
+        }
+        .clock-date { font-size: 14px; color: #5a7a9f; margin-top: 4px; }
+
+        .form-group { margin-bottom: 14px; }
+        label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 5px; }
+        input[type=text], input[type=date], input[type=password], select {
+            width: 100%; padding: 11px 14px;
+            border: 2px solid #e5e7eb; border-radius: 10px;
+            font-size: 16px; font-family: 'Sarabun', sans-serif;
+            color: #1f2937; outline: none; transition: border-color 0.2s; background: white;
+        }
+        input:focus, select:focus { border-color: #2d6a9f; }
+
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+        .btn {
+            padding: 16px 8px; border: none; border-radius: 13px;
+            font-family: 'Sarabun', sans-serif; font-size: 17px; font-weight: 700;
+            cursor: pointer; transition: transform 0.1s;
+            display: flex; flex-direction: column; align-items: center; gap: 3px;
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-sub { font-size: 12px; font-weight: 400; opacity: 0.85; }
+        .btn-in  { background: linear-gradient(135deg,#10b981,#059669); color:white; box-shadow:0 4px 14px rgba(5,150,105,.35); }
+        .btn-out { background: linear-gradient(135deg,#ef4444,#dc2626); color:white; box-shadow:0 4px 14px rgba(220,38,38,.35); }
+
+        .status-box { margin-top: 18px; padding: 14px 16px; border-radius: 12px; text-align: center; font-size: 15px; line-height: 1.6; display: none; }
+        .status-box.show { display: block; }
+        .status-success { background:#d1fae5; color:#065f46; border:1px solid #6ee7b7; }
+        .status-error   { background:#fee2e2; color:#7f1d1d; border:1px solid #fca5a5; }
+        .status-loading { background:#e0e7ff; color:#3730a3; border:1px solid #a5b4fc; }
+        .coords-text { font-size: 12px; color: #4b7a5a; margin-top: 6px; }
+
+        .admin-link { text-align: center; margin-top: 18px; }
+        .admin-link a { color: rgba(255,255,255,0.6); font-size: 13px; cursor: pointer; text-decoration: none; }
+        .admin-link a:hover { color: white; }
+
+        /* Warning banner */
+        .config-warning {
+            background:#fffbeb; border:1px solid #fcd34d; color:#92400e;
+            border-radius:10px; padding:12px 14px; font-size:13px;
+            margin-bottom:16px; line-height:1.6;
+        }
+
+        /* Admin */
+        #adminView { display: none; }
+        .admin-topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+        .admin-topbar h2 { font-size:17px; font-weight:700; color:#1e3a5f; }
+        .back-btn {
+            background:none; border:1px solid #2d6a9f; color:#2d6a9f;
+            font-family:'Sarabun',sans-serif; font-size:13px;
+            padding:6px 12px; border-radius:8px; cursor:pointer;
+        }
+        .filter-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+        .filter-row label { font-size:12px; }
+        .filter-row input, .filter-row select { font-size:14px; padding:9px 11px; }
+
+        .stats-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:14px; }
+        .stat-box { background:#f0f6ff; border-radius:10px; padding:10px 8px; text-align:center; }
+        .stat-num { font-size:26px; font-weight:700; color:#1e3a5f; }
+        .stat-label { font-size:11px; color:#6b7280; margin-top:1px; }
+        .stat-in  { color:#059669 !important; }
+        .stat-out { color:#dc2626 !important; }
+
+        .export-btn {
+            width:100%; padding:11px;
+            background:linear-gradient(135deg,#1e3a5f,#2d6a9f);
+            color:white; border:none; border-radius:10px;
+            font-family:'Sarabun',sans-serif; font-size:15px; font-weight:600;
+            cursor:pointer; margin-bottom:14px;
+        }
+
+        .records-list { max-height: 420px; overflow-y: auto; }
+        .record-item {
+            display:flex; justify-content:space-between; align-items:flex-start;
+            padding:11px 12px; border:1px solid #e5e7eb;
+            border-radius:10px; margin-bottom:8px; gap:8px;
+        }
+        .record-name   { font-weight:600; font-size:15px; color:#1f2937; }
+        .record-detail { font-size:12px; color:#6b7280; margin-top:3px; }
+        .record-gps    { font-size:11px; color:#9ca3af; margin-top:3px; }
+        .record-gps a  { color:#2d6a9f; }
+        .badge { padding:4px 11px; border-radius:20px; font-size:13px; font-weight:600; white-space:nowrap; flex-shrink:0; }
+        .badge-in  { background:#d1fae5; color:#065f46; }
+        .badge-out { background:#fee2e2; color:#7f1d1d; }
+        .no-data { text-align:center; color:#9ca3af; padding:30px; font-size:15px; }
+
+        /* PIN Modal */
+        .modal-overlay {
+            position:fixed; inset:0; background:rgba(0,0,0,0.55);
+            display:flex; align-items:center; justify-content:center;
+            z-index:1000; padding:20px;
+        }
+        .modal-card {
+            background:white; border-radius:18px; padding:28px 24px;
+            width:100%; max-width:300px; text-align:center;
+        }
+        .modal-card h3 { font-size:18px; font-weight:700; color:#1e3a5f; margin-bottom:6px; }
+        .modal-card .sub { font-size:14px; color:#6b7280; margin-bottom:18px; }
+        .pin-input { letter-spacing:10px; text-align:center; font-size:26px; font-weight:700; color:#1e3a5f; }
+        .modal-btn {
+            width:100%; margin-top:12px; padding:13px;
+            background:linear-gradient(135deg,#1e3a5f,#2d6a9f); color:white;
+            border:none; border-radius:10px;
+            font-family:'Sarabun',sans-serif; font-size:16px; font-weight:600; cursor:pointer;
+        }
+        .modal-cancel {
+            width:100%; margin-top:8px; padding:10px; background:none; border:none;
+            color:#6b7280; font-family:'Sarabun',sans-serif; font-size:14px; cursor:pointer;
+        }
+        .pin-error { color:#dc2626; font-size:13px; margin-top:8px; display:none; }
+
+        @media (max-width:400px) {
+            body { padding:12px 12px 32px; }
+            .card { padding:18px 16px; }
+            .btn { font-size:15px; padding:14px 6px; }
+            .clock-time { font-size:30px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ========== EMPLOYEE VIEW ========== -->
+<div id="employeeView">
+    <div class="container">
+        <div class="header">
+            <h1>⏱ บันทึกการลงเวลาทำงาน</h1>
+            <p id="headerDate"></p>
+        </div>
+        <div class="card">
+            <div class="config-warning" id="configWarning">
+                ⚠️ <strong>กรุณาตั้งค่าก่อนใช้งาน</strong><br>
+                เปิดไฟล์นี้ด้วย Notepad แล้วแทนที่ <code>https://script.google.com/macros/s/AKfycbzeZ4sC1sVhhfXP2gioxeNs-6_bMFx0V4oUkWkB73sJLAvO6KGLug1k8qDw8DQaNTKeFA/exec</code>
+                ด้วย URL จาก Google Apps Script
+            </div>
+
+            <div class="clock-box">
+                <div class="clock-time" id="clockDisplay">00:00:00</div>
+                <div class="clock-date" id="dateDisplay">-</div>
+            </div>
+
+            <div class="form-group">
+                <label>ชื่อ</label>
+                <input type="text" id="firstName" placeholder="กรอกชื่อ" autocomplete="given-name">
+            </div>
+            <div class="form-group">
+                <label>นามสกุล</label>
+                <input type="text" id="lastName" placeholder="กรอกนามสกุล" autocomplete="family-name">
+            </div>
+            <div class="form-group">
+                <label>จังหวัด / ส่วนงาน</label>
+                <select id="province">
+                    <option value="">-- เลือกจังหวัด --</option>
+                </select>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-in" id="btnIn" onclick="submitAttendance('in')">
+                    <span>🟢 เข้างาน</span>
+                    <span class="btn-sub">Clock In</span>
+                </button>
+                <button class="btn btn-out" id="btnOut" onclick="submitAttendance('out')">
+                    <span>🔴 เลิกงาน</span>
+                    <span class="btn-sub">Clock Out</span>
+                </button>
+            </div>
+            <div class="status-box" id="statusBox"></div>
+        </div>
+        <div class="admin-link">
+            <a onclick="showAdminPin()">🔐 Admin</a>
+        </div>
+    </div>
+</div>
+
+<!-- ========== ADMIN VIEW ========== -->
+<div id="adminView">
+    <div class="container wide">
+        <div class="header">
+            <h1>📊 ระบบจัดการการลงเวลา</h1>
+        </div>
+        <div class="card">
+            <div class="admin-topbar">
+                <h2>รายการลงเวลา</h2>
+                <button class="back-btn" onclick="showEmployee()">← กลับ</button>
+            </div>
+
+            <div class="filter-row">
+                <div>
+                    <label>วันที่</label>
+                    <input type="date" id="filterDate" onchange="loadRecords()">
+                </div>
+                <div>
+                    <label>จังหวัด</label>
+                    <select id="filterProvince" onchange="applyFilter()">
+                        <option value="">ทั้งหมด</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="stats-row">
+                <div class="stat-box">
+                    <div class="stat-num" id="statTotal">—</div>
+                    <div class="stat-label">รายการทั้งหมด</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-num stat-in" id="statIn">—</div>
+                    <div class="stat-label">เข้างาน</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-num stat-out" id="statOut">—</div>
+                    <div class="stat-label">เลิกงาน</div>
+                </div>
+            </div>
+
+            <button class="export-btn" onclick="exportExcel()">📥 Export เป็น Excel</button>
+            <div class="records-list" id="recordsList">
+                <div class="no-data">เลือกวันที่เพื่อดูรายการ</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== PIN MODAL ========== -->
+<div class="modal-overlay" id="pinModal" style="display:none;">
+    <div class="modal-card">
+        <h3>🔐 Admin</h3>
+        <p class="sub">กรุณากรอกรหัส PIN</p>
+        <input type="password" class="pin-input" id="pinInput" maxlength="6" placeholder="••••"
+            onkeyup="if(event.key==='Enter') checkPin()">
+        <button class="modal-btn" onclick="checkPin()">เข้าสู่ระบบ</button>
+        <button class="modal-cancel" onclick="closePinModal()">ยกเลิก</button>
+        <p class="pin-error" id="pinError">รหัส PIN ไม่ถูกต้อง</p>
+    </div>
+</div>
+
+<script>
+// ================================================================
+// ⚙️  ตั้งค่าตรงนี้ — วาง URL ที่ได้จาก Google Apps Script
+// ดูวิธีติดตั้งได้ที่ไฟล์ วิธีติดตั้ง.txt
+// ================================================================
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzeZ4sC1sVhhfXP2gioxeNs-6_bMFx0V4oUkWkB73sJLAvO6KGLug1k8qDw8DQaNTKeFA/exec";
+
+// ================================================================
+// 🔐  รหัส PIN สำหรับ Admin (ค่าเริ่มต้น: 1234)
+// ================================================================
+const ADMIN_PIN = "1234";
+
+// ================================================================
+// ตรวจสอบการตั้งค่า
+// ================================================================
+const isConfigured = !SCRIPT_URL.startsWith("วาง_");
+if (isConfigured) {
+    document.getElementById('configWarning').style.display = 'none';
+}
+
+// ================================================================
+// รายชื่อจังหวัด
+// ================================================================
+const provinces = [
+    "ส่วนกลาง",
+    "กระบี่","กาญจนบุรี","กาฬสินธุ์","กำแพงเพชร","ขอนแก่น",
+    "จันทบุรี","ฉะเชิงเทรา","ชลบุรี","ชัยนาท","ชัยภูมิ","ชุมพร",
+    "เชียงราย","เชียงใหม่","ตรัง","ตราด","ตาก",
+    "นครนายก","นครปฐม","นครพนม","นครราชสีมา","นครศรีธรรมราช","นครสวรรค์",
+    "นนทบุรี","นราธิวาส","น่าน","บึงกาฬ","บุรีรัมย์",
+    "ปทุมธานี","ประจวบคีรีขันธ์","ปราจีนบุรี","ปัตตานี","พระนครศรีอยุธยา",
+    "พะเยา","พังงา","พัทลุง","พิจิตร","พิษณุโลก","เพชรบุรี","เพชรบูรณ์","แพร่",
+    "ภูเก็ต","มหาสารคาม","มุกดาหาร","แม่ฮ่องสอน","ยโสธร","ยะลา","ร้อยเอ็ด",
+    "ระนอง","ระยอง","ราชบุรี","ลพบุรี","ลำปาง","ลำพูน","เลย",
+    "ศรีสะเกษ","สกลนคร","สงขลา","สตูล","สมุทรปราการ","สมุทรสงคราม","สมุทรสาคร",
+    "สระแก้ว","สระบุรี","สิงห์บุรี","สุโขทัย","สุพรรณบุรี","สุราษฎร์ธานี","สุรินทร์",
+    "หนองคาย","หนองบัวลำภู","อ่างทอง","อำนาจเจริญ","อุดรธานี","อุตรดิตถ์","อุทัยธานี","อุบลราชธานี"
+];
+
+(function populateProvinces() {
+    const sel1 = document.getElementById('province');
+    const sel2 = document.getElementById('filterProvince');
+    provinces.forEach(p => {
+        sel1.appendChild(new Option(p, p));
+        sel2.appendChild(new Option(p, p));
+    });
+})();
+
+// ================================================================
+// นาฬิกา
+// ================================================================
+function updateClock() {
+    const now = new Date();
+    document.getElementById('clockDisplay').textContent =
+        now.toLocaleTimeString('th-TH', { hour12: false });
+    const dateStr = now.toLocaleDateString('th-TH', {
+        weekday:'long', year:'numeric', month:'long', day:'numeric'
+    });
+    document.getElementById('dateDisplay').textContent = dateStr;
+    document.getElementById('headerDate').textContent  = dateStr;
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+document.getElementById('filterDate').value = getTodayStr();
+
+// ================================================================
+// Helpers
+// ================================================================
+function getTodayStr() {
+    return new Date().toISOString().split('T')[0];
+}
+function setButtons(disabled) {
+    document.getElementById('btnIn').disabled  = disabled;
+    document.getElementById('btnOut').disabled = disabled;
+}
+function showStatus(html, type) {
+    const box = document.getElementById('statusBox');
+    box.innerHTML = html;
+    box.className = 'status-box show status-' + type;
+}
+
+// ================================================================
+// บันทึกการลงเวลา
+// ================================================================
+function submitAttendance(type) {
+    if (!isConfigured) {
+        showStatus('⚠️ กรุณาตั้งค่า Apps Script URL ก่อน (ดูไฟล์ วิธีติดตั้ง.txt)', 'error');
+        return;
+    }
+
+    const firstName = document.getElementById('firstName').value.trim();
+    const lastName  = document.getElementById('lastName').value.trim();
+    const province  = document.getElementById('province').value;
+
+    if (!firstName || !lastName) { showStatus('กรุณากรอกชื่อและนามสกุลให้ครบ', 'error'); return; }
+    if (!province)               { showStatus('กรุณาเลือกจังหวัด / ส่วนงาน', 'error'); return; }
+    if (!navigator.geolocation)  { showStatus('เบราว์เซอร์นี้ไม่รองรับ GPS', 'error'); return; }
+
+    setButtons(true);
+    showStatus('📡 กำลังระบุตำแหน่ง GPS...', 'loading');
+
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+            saveRecord(firstName, lastName, province, type, lat, lng, Math.round(accuracy));
+        },
+        (err) => {
+            setButtons(false);
+            const msgs = { 1:'กรุณาอนุญาตการเข้าถึงตำแหน่งในเบราว์เซอร์', 2:'ไม่สามารถระบุตำแหน่งได้', 3:'หมดเวลา กรุณาลองใหม่' };
+            showStatus(msgs[err.code] || 'ไม่สามารถระบุ GPS ได้', 'error');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+}
+
+function saveRecord(firstName, lastName, province, type, lat, lng, accuracy) {
+    showStatus('💾 กำลังบันทึกข้อมูล...', 'loading');
+
+    const now     = new Date();
+    const timeStr = now.toLocaleTimeString('th-TH', { hour12: false });
+
+    // ส่งข้อมูลผ่าน GET parameters (เชื่อถือได้กว่า POST สำหรับ Apps Script)
+    const params = new URLSearchParams({
+        action:    'save',
+        firstName: firstName,
+        lastName:  lastName,
+        province:  province,
+        type:      type,
+        date:      getTodayStr(),
+        time:      timeStr,
+        lat:       lat,
+        lng:       lng,
+        accuracy:  accuracy
+    });
+
+    fetch(`${SCRIPT_URL}?${params.toString()}`)
+    .then(r => r.json())
+    .then(res => {
+        if (!res.success) throw new Error(res.error || 'บันทึกไม่สำเร็จ');
+
+        const label   = type === 'in' ? '✅ เข้างานสำเร็จ' : '✅ เลิกงานสำเร็จ';
+        const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+        showStatus(
+            `<strong>${label}!</strong><br>
+            ${firstName} ${lastName}<br>
+            🕐 เวลา ${timeStr}<br>
+            <span class="coords-text">
+                📍 ${lat.toFixed(6)}, ${lng.toFixed(6)} (±${accuracy} ม.)
+                &nbsp;·&nbsp;
+                <a href="${mapsUrl}" target="_blank" style="color:#059669;">ดูแผนที่</a>
+            </span>`,
+            'success'
+        );
+        document.getElementById('firstName').value = '';
+        document.getElementById('lastName').value  = '';
+        document.getElementById('province').value  = '';
+        setButtons(false);
+    })
+    .catch(err => {
+        showStatus('❌ บันทึกไม่สำเร็จ: ' + err.message, 'error');
+        setButtons(false);
+    });
+}
+
+// ================================================================
+// PIN
+// ================================================================
+function showAdminPin() {
+    document.getElementById('pinModal').style.display = 'flex';
+    document.getElementById('pinInput').value = '';
+    document.getElementById('pinError').style.display = 'none';
+    setTimeout(() => document.getElementById('pinInput').focus(), 150);
+}
+function closePinModal() { document.getElementById('pinModal').style.display = 'none'; }
+function checkPin() {
+    if (document.getElementById('pinInput').value === ADMIN_PIN) {
+        closePinModal(); showAdmin();
+    } else {
+        document.getElementById('pinError').style.display = 'block';
+        document.getElementById('pinInput').value = '';
+        document.getElementById('pinInput').focus();
+    }
+}
+
+// ================================================================
+// สลับหน้า
+// ================================================================
+function showAdmin()    { document.getElementById('employeeView').style.display='none'; document.getElementById('adminView').style.display='block'; loadRecords(); }
+function showEmployee() { document.getElementById('adminView').style.display='none'; document.getElementById('employeeView').style.display='block'; }
+
+// ================================================================
+// โหลดรายการ (Admin)
+// ================================================================
+let allRecords = [];
+
+function loadRecords() {
+    if (!isConfigured) {
+        document.getElementById('recordsList').innerHTML = '<div class="no-data">⚠️ กรุณาตั้งค่า Apps Script URL ก่อน</div>';
+        return;
+    }
+    const date = document.getElementById('filterDate').value || getTodayStr();
+    document.getElementById('recordsList').innerHTML = '<div class="no-data">⏳ กำลังโหลด...</div>';
+
+    fetch(`${SCRIPT_URL}?action=get&date=${date}`)
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                allRecords = res.data || [];
+                applyFilter();
+            } else {
+                throw new Error(res.error || 'unknown error');
+            }
+        })
+        .catch(err => {
+            document.getElementById('recordsList').innerHTML =
+                `<div class="no-data">⚠️ โหลดข้อมูลไม่สำเร็จ<br><small>${err.message}</small><br><br>
+                 <a href="https://docs.google.com/spreadsheets" target="_blank" style="color:#2d6a9f;">
+                 📊 เปิดดูข้อมูลใน Google Sheets แทน</a></div>`;
+        });
+}
+
+function applyFilter() {
+    const province = document.getElementById('filterProvince').value;
+    const filtered = province ? allRecords.filter(r => r.province === province) : allRecords;
+    renderRecords(filtered);
+}
+
+function renderRecords(records) {
+    const cntIn  = records.filter(r => r.type === 'in').length;
+    const cntOut = records.filter(r => r.type === 'out').length;
+    document.getElementById('statTotal').textContent = records.length;
+    document.getElementById('statIn').textContent    = cntIn;
+    document.getElementById('statOut').textContent   = cntOut;
+
+    const list = document.getElementById('recordsList');
+    if (records.length === 0) {
+        list.innerHTML = '<div class="no-data">ไม่มีรายการในวันที่เลือก</div>';
+        return;
+    }
+
+    list.innerHTML = records.map(r => {
+        const badge    = r.type === 'in'
+            ? '<span class="badge badge-in">เข้างาน</span>'
+            : '<span class="badge badge-out">เลิกงาน</span>';
+        const mapsLink = r.lat
+            ? `<a href="https://www.google.com/maps?q=${r.lat},${r.lng}" target="_blank">ดูแผนที่</a>`
+            : '';
+        const gpsText  = r.lat
+            ? `📍 ${parseFloat(r.lat).toFixed(6)}, ${parseFloat(r.lng).toFixed(6)} (±${r.accuracy||'?'} ม.) ${mapsLink}`
+            : '📍 ไม่มีข้อมูล GPS';
+
+        return `
+            <div class="record-item">
+                <div style="flex:1;min-width:0;">
+                    <div class="record-name">${r.fullName}</div>
+                    <div class="record-detail">🏙 ${r.province} &nbsp;·&nbsp; 🕐 ${r.time}</div>
+                    <div class="record-gps">${gpsText}</div>
+                </div>
+                <div>${badge}</div>
+            </div>`;
+    }).join('');
+}
+
+// ================================================================
+// Export Excel
+// ================================================================
+function exportExcel() {
+    const province = document.getElementById('filterProvince').value;
+    const records  = province ? allRecords.filter(r => r.province === province) : allRecords;
+    const date     = document.getElementById('filterDate').value || getTodayStr();
+
+    if (records.length === 0) { alert('ไม่มีข้อมูลสำหรับ Export'); return; }
+
+    const rows = records.map(r => ({
+        'ชื่อ':              r.firstName,
+        'นามสกุล':           r.lastName,
+        'จังหวัด/ส่วนงาน':  r.province,
+        'ประเภท':            r.typeLabel,
+        'เวลา':              r.time,
+        'วันที่':            date,
+        'Latitude':          r.lat  || '',
+        'Longitude':         r.lng  || '',
+        'ความแม่นยำ (ม.)':   r.accuracy || '',
+        'Google Maps':       r.lat ? `https://www.google.com/maps?q=${r.lat},${r.lng}` : ''
+    }));
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [{wch:14},{wch:16},{wch:18},{wch:10},{wch:10},{wch:12},{wch:14},{wch:14},{wch:14},{wch:48}];
+    XLSX.utils.book_append_sheet(wb, ws, 'รายการลงเวลา');
+    XLSX.writeFile(wb, `attendance_${date}.xlsx`);
+}
+</script>
+</body>
+</html>
